@@ -18,6 +18,7 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 	• Domyślna nazwa firmy (Statement descriptor). Jest ustawiona globalnie w panelu Stripe (Ustawienia -> Szczegóły publiczne) i pojawia się przy każdej transakcji (np. MOJAFIRMA.PL).
 	• Dynamiczny dopisek (statement_descriptor_suffix). Przy płatnościach kartą pozwala połączyć skróconą nazwę firmy z nazwą planu (np. MOJAFIRMA* PLAN PRO). W Checkout Session przekazuje się go w parametrze payment_intent_data (dla płatności jednorazowych) lub konfiguruje na poziomie produktu/faktury dla subskrypcji.
 	• Opis subskrypcji (subscription_data.description). Dodatkowy tekst, który możesz przekazać w API podczas tworzenia sesji Checkout — pojawia się on jako notatka/opis na fakturze dodaj tam email lub nr telefonu.
+	
 	'subscription_data' => [
 		'description' => 'Plan Pro — Konto: ' . $user->email, // Widoczne na fakturze e-mail
 		'metadata' => [
@@ -25,6 +26,10 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 			// Potwierdzenia regulaminu, adres IP klienta itd.
 		],
 	],
+	
+	• Zmiana lookup_key w panelu. Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny
+(zaznaczając opcję przeniesienia klucza ze starej ceny), Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
+
 
 ## Najważniejsze
 
@@ -77,7 +82,7 @@ $session = $this->stripe->checkout->sessions->create([
 	'cancel_url' => route('donation.cancel'),
 ]);
 
-# Price z lookup_key
+# Price z lookup_key 
 $lookupKey = 'pro_monthly';
 
 $stripe = new StripeClient(config('services.stripe.secret'));
