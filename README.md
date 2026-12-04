@@ -26,16 +26,15 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 			// Potwierdzenia regulaminu, adres IP klienta itd.
 		],
 	],
-	
-	• Zmiana lookup_key w panelu. Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny (zaznaczając opcję przeniesienia klucza ze starej ceny), Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
-
 
 ## Najważniejsze
 
 W Stripe tworzysz produkty (Product) na początku w panelu lub przez Api a dopiero wtedy dodajesz do nich Cenę (Price).
 Ceny podaje się przy tworzeniu session checkout (z id produktu), nie tworzysz produktu dynamicznie bo będzie śmietnik 
 w produktach w panelu Stripe. Wtedy bałagan będzie tylko w środku produktu z cenami.
-Do cen możesz dodać lookup_key który może być sku wariantu a wtedy możesz wyszukiwać ceny po lookup_key.
+Do cen możesz dodać lookup_key który może być sku wariantu a wtedy możesz wyszukiwać ceny po lookup_key. Zmiana lookup_key w panelu. 
+Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny (zaznaczając opcję przeniesienia klucza ze starej ceny), 
+Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
 
 ```php
 $session = $this->stripe->checkout->sessions->create([
