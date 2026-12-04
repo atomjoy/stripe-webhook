@@ -6,7 +6,8 @@ Jak dodać webhook do Stripe i testować lokalnie.
 
 Dodaj webhook: **`https://example.com/webhooks/stripe`** i eventy w panelu. 
 Przełącz na sandbox w pasku wyszukiwania na górze: **Stripe Api** i potem 
-**Developer** do przejścia na webhooks panel. 
+**Developer** do przejścia na webhooks panel. Jak wiesz jak to działa to 
+potrzebujesz 4-5 webhooków do obsługi płatności.
 
 ```php
 $events = [
@@ -24,6 +25,39 @@ $events = [
   'customer.subscription.deleted',
   'customer.subscription.updated',
 ];
+
+/*
+// Carts EFW early fraud warning dodaj koniecznie jak masz obsługę cart płatniczych (opłata za chargeback z banku na kartę 90PLN bezzwrotna)
+// Lepiej dokonać zwrotu jak nic nie sprzedajesz materialnego!!!
+radar.early_fraud_warning.created
+
+// Charge dispute 90PLN w minus i blokada spornej kwoty tylko dla kart płatniczych !!!
+charge.dispute.created
+
+// Refunds
+charge.refunded
+
+// Donations
+'invoice.paid',
+'payment_intent.succeeded',
+'payment_intent.payment_failed',
+'payment_intent.amount_capturable_updated',
+
+// Checkout
+checkout.session.async_payment_failed
+checkout.session.async_payment_succeeded
+checkout.session.completed
+checkout.session.expired
+
+// Subscription
+invoice.paid
+invoice.payment_failed
+invoice.payment_succeeded
+payment_intent.created
+payment_intent.succeeded
+customer.subscription.created
+customer.subscription.deleted
+*/
 ```
 
 ## Pobierz klucz i secrety
@@ -120,6 +154,17 @@ php artisan config:clear
 php artisan serve
 
 # Złóż zamówienie z http://127.0.0.1:8000 przez koszyk z płatnością Stripe i obserwuj statusy na cmd i w aplikacji!
+
+# Testy
+stripe trigger checkout.session.completed
+stripe trigger invoice.paid
+stripe trigger invoice.paid --add invoice:metadata.name="Jan Kowalski" --add invoice:metadata.message="Super projekt!"
+
+# Test subscription renew z cmd client
+# Pobierasz z json: sub_1UhthQRrks3JTcq3fF2nTma, cus_VjMQkYVS8dEQU, in_1UhtqzRrks3JTcq39jbaJEj
+stripe subscriptions list --limit=1
+stripe invoices create --customer="cus_VjMQkYVS8dEQU" --subscription="sub_1UhthQRrks3JTcq3fF2nTma"
+stripe invoices pay in_1UhtqzRrks3JTcq39jbaJEj
 ```
 
 ## Jak Stripe naprawdę oznacza manual capture?
@@ -248,3 +293,190 @@ jeśli setup_intent → nie null – masz do czynienia z SetupIntent
 - Przy multicapture – gdy częściowo przechwycisz środki, amount_capturable zmniejsza się o przechwycona kwotę, co odpala to zdarzenie
 - Przy incrementalnym zwiększeniu autoryzacji – gdy zwiększysz autoryzowaną kwotę
 
+
+##  Webhook EFW / Chargeback
+
+```php
+/**
+ * Reakcja na ostrzeżenie o wymuszeniu
+ *
+ * @param Object $warning
+ * @return void
+ */
+protected function processFraudWarning($warning)
+{
+	$stripe = new StripeClient(config('donations.stripe.secret'));
+
+	try {
+		// Sprawdza, czy może jeszcze zareagować (czy nie powstał już spór lub zwrot)
+		if (!$warning->actionable) {
+			Log::info("[StripeWebhookEFW] EFW {$warning->id} nie jest już actionable (spór prawdopodobnie już istnieje).");
+			return;
+		}
+
+		// Natychmiastowy zwrot środków chroniący przed opłatą 90 PLN
+		$stripe->refunds->create([
+			'charge' => $warning->charge,
+			'reason' => 'fraudulent',
+		]);
+
+		Log::info("[StripeWebhookEFW] EFW automatyczny zwrot wykonany dla charge: {$warning->charge}");
+		Log::warning("[StripeWebhookEFW] EFW Info", [
+			'efw_id' => $warning->id,
+			'charge_id' => $warning->charge,
+			'fraud_type' => $warning->fraud_type,
+		]);
+
+		// Pobranie szczegółów transakcji, aby znaleźć ID zapisanej karty (PaymentMethod)
+		$charge = $stripe->charges->retrieve($warning->charge);
+
+		if (!empty($charge->customer)) {
+			// Anuluje wszystkie aktywne subskrypcje tego oszusta, żeby Stripe nie ponowił płatności za miesiąc
+			$subscriptions = $stripe->subscriptions->all([
+				'customer' => $charge->customer,
+				'status' => 'active',
+			]);
+
+			foreach ($subscriptions->data as $subscription) {
+				$stripe->subscriptions->cancel($subscription->id);
+			}
+
+			Log::info("[StripeWebhookEFW] Usuwanie subscrypcji {$charge->customer} powiązanych z EFW.");
+
+			// Tutaj zablokuj konto użytkownika w Laravelu (jak posiadasz)
+			// Np. znajdź użytkownika po $charge->customer i zablokuj mu dostęp / oznacz subskrypcję jako nieaktywną:
+			// User::where('stripe_customer_id', $charge->customer)->update([
+			//     'stripe_payment_method_id' => null,
+			//     'subscription_active' => false,
+			//     'is_banned' => true,
+			// ]);
+		}
+
+		if (!empty($charge->payment_method)) {
+			// Odpina skradzioną kartę od klienta w Stripe
+			$stripe->paymentMethods->detach($charge->payment_method);
+			Log::info("[StripeWebhookEFW] Odpięto kartę {$charge->payment_method} powiązaną z EFW.");
+		}
+	} catch (Throwable $e) {
+		Log::error("[StripeWebhookEFW] Błąd podczas obsługi EFW dla charge {$warning->charge}: " . $e->getMessage());
+	}
+}
+
+/**
+ * Reakcja na chargeback z banku opłata 90PLN pobrana tylko dla kart platniczych (bezzwrotna)
+ *
+ * @param mixed $dispute
+ * @return void
+ */
+protected function handleDisputeCreated(mixed $dispute): void
+{
+	$chargeId = $dispute->charge;
+	$amount = $dispute->amount / 100; // Kwota w pełnych jednostkach (np. PLN)
+	$currency = strtoupper($dispute->currency);
+	$reason = $dispute->reason;
+
+	// Pobranie opłaty manipulacyjnej (np. 90 PLN) z balance_transactions
+	$fee = 0;
+	if (!empty($dispute->balance_transactions)) {
+		$fee = $dispute->balance_transactions[0]->fee / 100;
+	}
+
+	Log::alert("[StripeWebhookChargeback] Nowy spór (Chargeback)!", [
+		'dispute_id' => $dispute->id,
+		'charge_id' => $chargeId,
+		'kwota_sporu' => "{$amount} {$currency}",
+		'oplata_manipulacyjna' => "{$fee} {$currency}",
+		'powod' => $reason,
+	]);
+
+	// Tutaj event i blokuj klienta !!!
+}
+```
+
+## Test subscription local (command)
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Stripe\StripeClient;
+use Throwable;
+
+class TestStripeRenewal extends Command
+{
+	/**
+	 * Nazwa i sygnatura komendy w konsoli.
+	 */
+	protected $signature = 'stripe:test-renewal {--sub= : Opcjonalne ID konkretnej subskrypcji (sub_...)}';
+
+	/**
+	 * Opis komendy.
+	 */
+	protected $description = 'Tworzy i opłaca fakturę odnowienia dla ostatniej subskrypcji w Stripe (tryb testowy)';
+
+	public function handle(): int
+	{
+		if (app()->isProduction()) {
+			$this->error('Tej komendy nie można uruchamiać na środowisku produkcyjnym!');
+			return self::FAILURE;
+		}
+
+		$secret = config('donations.stripe.secret') ?? config('services.stripe.secret');
+
+		if (empty($secret)) {
+			$this->error('Brak klucza Stripe Secret w konfiguracji.');
+			return self::FAILURE;
+		}
+
+		$stripe = new StripeClient($secret);
+
+		try {
+			$subscriptionId = $this->option('sub');
+
+			if ($subscriptionId) {
+				$subscription = $stripe->subscriptions->retrieve($subscriptionId);
+			} else {
+				$this->info('Pobieranie ostatniej subskrypcji ze Stripe...');
+				$subscriptions = $stripe->subscriptions->all(['limit' => 1]);
+
+				if (empty($subscriptions->data)) {
+					$this->warn('Brak jakichkolwiek subskrypcji na koncie testowym Stripe.');
+					return self::FAILURE;
+				}
+
+				$subscription = $subscriptions->data[0];
+			}
+
+			$customerId = is_string($subscription->customer)
+				? $subscription->customer
+				: $subscription->customer->id;
+
+			$this->line("Znaleziono subskrypcję: <info>{$subscription->id}</info> (Klient: <info>{$customerId}</info>)");
+
+			// 1. Tworzenie nowej faktury dla tej subskrypcji
+			$this->info('Tworzenie faktury odnowienia...');
+			$invoice = $stripe->invoices->create([
+				'customer' => $customerId,
+				'subscription' => $subscription->id,
+			]);
+
+			$this->line("Utworzono fakturę: <info>{$invoice->id}</info>");
+
+			// 2. Opłacenie faktury (wyzwala webhook invoice.paid)
+			$this->info('Opłacanie faktury...');
+			$paidInvoice = $stripe->invoices->pay($invoice->id);
+
+			$this->newLine();
+			$this->info("Sukces! Faktura {$paidInvoice->id} została opłacona (status: {$paidInvoice->status}).");
+			$this->comment('Sprawdź okno z działającym "stripe listen" oraz panel moderacji.');
+
+			return self::SUCCESS;
+		} catch (Throwable $e) {
+			$this->error('Błąd Stripe API: ' . $e->getMessage());
+			return self::FAILURE;
+		}
+	}
+}
+```
