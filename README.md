@@ -18,7 +18,7 @@ dla donate i subskrypcji na dobra wirtualne bez kosztów wytworzenia/zakupu.
 * **Prosta polityka zwrotów i widoczny kontakt.** Większość sporów nie wynika z kradzieży kart, ale z tego, że klient zapomniał o subskrypcji albo nie mógł znaleźć przycisku „Anuluj”. Umieść swój adres e-mail w opisie transakcji na wyciągu bankowym (`statement_descriptor`), żeby niezadowolony klient napisał do Ciebie, zamiast dzwonić do banku.
 * **Zablokuj podejrzane kraje i karty przedpłacone.** Na samym początku działalności możesz w Stripe Radar ustawić darmowe reguły blokujące karty przedpłacone (`prepaid`) lub płatności z regionów, w których w ogóle nie sprzedajesz swoich usług.
 * **Domyślna nazwa firmy (`Statement descriptor`).** Jest ustawiona globalnie w panelu Stripe (*Ustawienia -> Szczegóły publiczne*) i pojawia się przy każdej transakcji (np. `MOJAFIRMA.XX`).
-* **Dynamiczny dopisek (`statement_descriptor_suffix`).** Przy płatnościach kartą pozwala połączyć skróconą nazwę firmy z nazwą planu (np. `MOJAFIRMA* PLAN PRO`). W Checkout Session przekazuje się go w parametrze `payment_intent_data` (dla płatności jednorazowych) lub konfiguruje na poziomie produktu/faktury dla subskrypcji.
+* **Dynamiczny dopisek (`statement_descriptor_suffix`).**  (max 22 znaki) Przy płatnościach kartą pozwala połączyć skróconą nazwę firmy z nazwą planu (np. `MOJAFIRMA* PLAN PRO`). W Checkout Session przekazuje się go w parametrze `payment_intent_data` (dla płatności jednorazowych) lub konfiguruje na poziomie produktu/faktury dla subskrypcji.
 * **Opis subskrypcji (`subscription_data.description`).** Dodatkowy tekst, który możesz przekazać w API podczas tworzenia sesji Checkout — pojawia się on jako notatka/opis na fakturze. Dodaj tam e-mail lub numer telefonu klienta:
 
 ```php
