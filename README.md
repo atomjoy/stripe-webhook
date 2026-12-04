@@ -56,81 +56,113 @@ dla donate i subskrypcji na dobra wirtualne bez kosztów wytworzenia/zakupu.
 ```
 
 
-## Najważniejsze dev
+## Dobre praktyki: Produkty, ceny (`lookup_key`), klienci i subskrypcje
 
-W Stripe tworzysz produkty (Product) na początku w panelu lub przez Api a dopiero wtedy dodajesz do nich Cenę (Price).
-Ceny podaje się przy tworzeniu session checkout (z id produktu), nie tworzysz produktu dynamicznie bo będzie śmietnik 
-w produktach w panelu Stripe. Wtedy bałagan będzie tylko w środku produktu z cenami.
-Do cen możesz dodać lookup_key który może być sku wariantu a wtedy możesz wyszukiwać ceny po lookup_key. Zmiana lookup_key w panelu. 
-Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny (zaznaczając opcję przeniesienia klucza ze starej ceny), 
-Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook. Przy anulowaniu subskrypcji wysyłasz do klienta tylko utworzony link
-do swojej strony do anulowania subskrypcji. Nie wyszukuj nigdy Customer w Stripe po email dla nie potwierdzonych adresów email z formularza do session chcekout.
+### 1. Zarządzanie produktami i cenami (porządek w panelu)
+* **Najpierw Produkt (`Product`), potem Cena (`Price`).** Produkty tworzysz na początku w panelu Stripe lub przez API, a dopiero do nich przypisujesz konkretne ceny.
+* **Nie twórz produktów dynamicznie w Checkout.** Podczas tworzenia `Checkout Session` podajesz identyfikator istniejącego produktu (`product => 'prod_...'`) lub gotowe ID ceny (`price => 'price_...'`). Dynamiczne generowanie produktów przy każdej transakcji robi ogromny bałagan na liście produktów w panelu Stripe (jeśli tworzysz ceny dynamicznie dla wariantów, ewentualny bałagan zostaje przynajmniej zamknięty wewnątrz jednego produktu).
+
+### 2. Identyfikacja cen po `lookup_key` (np. SKU wariantu)
+* **Używaj `lookup_key` zamiast sztywnych ID cen.** Do każdej ceny (`Price`) możesz przypisać unikalny klucz `lookup_key`, który może odpowiadać np. SKU Twojego produktu lub wariantu. Dzięki temu w kodzie wyszukujesz aktualną cenę po `lookup_key`, zamiast zmieniać kod przy każdej podwyżce lub promocji.
+* **Przenoszenie `lookup_key` w panelu i webhook `price.updated`.** Gdy w panelu Stripe tworzysz nową cenę i przypisujesz jej istniejący już `lookup_key` (zaznaczając opcję przeniesienia klucza ze starej ceny), Stripe automatycznie odpina klucz od starej ceny i wysyła zdarzenie webhooka **`price.updated`** dla nowej ceny z ustawionym `lookup_key`. Pozwala to automatycznie zaktualizować ID ceny w Twojej bazie danych.
+
+### 3. Bezpieczeństwo klientów (`Customer`) i anulowanie subskrypcji
+* **Nigdy nie wyszukuj `Customer` po niepotwierdzonym adresie e-mail.** Jeśli użytkownik wpisuje e-mail w otwartym formularzu przed płatnością (bez potwierdzenia własności skrzynki), nie szukaj po nim istniejącego obiektu `Customer` w Stripe w celu podpięcia go do `Checkout Session`. Ktoś mógłby wpisać cudzy adres e-mail i uzyskać dostęp do jego zapisanych kart lub historii subskrypcji.
+* **Własna strona do anulowania subskrypcji.** Przy procesie rezygnacji nie wysyłaj klientowi bezpośrednich linków wykonujących akcję w API — kieruj go wyłącznie na dedykowaną, bezpieczną stronę w Twoim serwisie (np. po zalogowaniu lub autoryzacji), gdzie może świadomie zatwierdzić anulowanie subskrypcji.
+
+### Przykłady kodu PHP dla `lookup_key` i checkout session
 
 ```php
+// 1. Płatność jednorazowa (np. darowizna / zakup) z dynamiczną kwotą pod istniejącym produktem
 $session = $this->stripe->checkout->sessions->create([
-	'mode' => 'payment',
-	'customer_email' => strtolower($customerEmail),
-	'line_items' => [[
-		'price_data' => [
-			'product' => $productId, // Tu id produktu ze Stripe
-			'unit_amount' => $amountInCents,
-			'currency' => strtolower($currency),
-		],
-		'quantity' => 1,
-	]],
-	'metadata' => $metadata,
-	'payment_intent_data' => [
-		// 'statement_descriptor_suffix' => 'ZAM 123', // Id zamówienia po danych z statement_descriptor z panelu Stripe
-		'metadata' => $metadata,
-	],
-	'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
-	'cancel_url' => route('donation.cancel'),
+    'mode' => 'payment',
+    'customer_email' => strtolower($customerEmail),
+    'payment_method_options' => [
+        'card' => [
+            'request_three_d_secure' => 'any', // Wymusza 3DS dla kart
+        ],
+    ],
+    'line_items' => [[
+        'price_data' => [
+            'product' => $productId, // ID istniejącego produktu ze Stripe (brak śmietnika w produktach)
+            'unit_amount' => $amountInCents,
+            'currency' => strtolower($currency),
+        ],
+        'quantity' => 1,
+    ]],
+    'metadata' => $metadata,
+    'payment_intent_data' => [
+        // 'statement_descriptor_suffix' => 'ZAM 123', // Maks. 22 znaki (razem z głównym opisem)
+        'metadata' => $metadata,
+    ],
+    'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
+    'cancel_url' => route('donation.cancel'),
 ]);
 
+// 2. Subskrypcja z dynamiczną kwotą pod istniejącym produktem
 $session = $this->stripe->checkout->sessions->create([
-	'mode' => 'subscription',
-	'customer_email' => $this->normalizeEmail($customerEmail),
-	'line_items' => [[
-		'price_data' => [
-			'product' => $productId,
-			'unit_amount' => $amountInCents,
-			'currency' => $this->normalizeCurrency($currency),
-			'recurring' => [
-				'interval' => $interval,
-			],
-		],
-		'quantity' => 1,
-	]],
-	'metadata' => $metadata,
-	'subscription_data' => [
-		// 'description' => 'Plan Pro — Konto: ' . $user->email, // Widoczne na fakturze e-mail
-		'metadata' => $metadata,
-	],
-	'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
-	'cancel_url' => route('donation.cancel'),
+    'mode' => 'subscription',
+    'customer_email' => $this->normalizeEmail($customerEmail),
+    'payment_method_options' => [
+        'card' => [
+            'request_three_d_secure' => 'any', // Wymusza 3DS przy pierwszej płatności subskrypcji
+        ],
+    ],
+    'line_items' => [[
+        'price_data' => [
+            'product' => $productId,
+            'unit_amount' => $amountInCents,
+            'currency' => $this->normalizeCurrency($currency),
+            'recurring' => [
+                'interval' => $interval,
+            ],
+        ],
+        'quantity' => 1,
+    ]],
+    'metadata' => $metadata,
+    'subscription_data' => [
+        // 'description' => 'Plan Pro — Konto: ' . $user->email, // Widoczne na fakturze e-mail
+        'metadata' => $metadata,
+    ],
+    'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
+    'cancel_url' => route('donation.cancel'),
 ]);
 
-# Price z lookup_key 
+// 3. Subskrypcja (lub płatność) z wykorzystaniem stałej ceny po lookup_key
 $lookupKey = 'pro_monthly';
 
-$stripe = new StripeClient(config('services.stripe.secret'));
-
-$prices = $stripe->prices->all([
-	'lookup_keys' => [$lookupKey],
-	'active' => true,
-	'limit' => 1,
+$prices = $this->stripe->prices->all([
+    'lookup_keys' => [$lookupKey],
+    'active' => true,
+    'limit' => 1,
 ]);
 
-if($prices->data[0]->id) {
-	$session = $stripe->checkout->sessions->create([
-	    'mode' => 'subscription',
-	    'line_items' => [[
-	        'price' => $prices->data[0]->id,
-	        'quantity' => 1,
-	    ]],
-	    'success_url' => route('checkout.success') . '?session_id={CHECKOUT_SESSION_ID}',
-	    'cancel_url' => route('checkout.cancel'),
-	]);
+// Bezpieczne sprawdzenie, czy cena istnieje (unikamy błędu Undefined array key 0)
+$priceId = $prices->data[0]->id ?? null;
+
+if ($priceId) {
+    $session = $this->stripe->checkout->sessions->create([
+        'mode' => 'subscription',
+        'customer_email' => $this->normalizeEmail($customerEmail),
+        'payment_method_options' => [
+            'card' => [
+                'request_three_d_secure' => 'any',
+            ],
+        ],
+        'line_items' => [[
+            'price' => $priceId,
+            'quantity' => 1,
+        ]],
+        'metadata' => $metadata,
+        'subscription_data' => [
+            'metadata' => $metadata,
+        ],
+        'success_url' => route('checkout.success') . '?session_id={CHECKOUT_SESSION_ID}',
+        'cancel_url' => route('checkout.cancel'),
+    ]);
+} else {
+    // Obsługa sytuacji, gdy cena o podanym lookup_key nie istnieje lub jest nieaktywna
+    throw new \RuntimeException("Nie znaleziono aktywnej ceny w Stripe dla klucza: {$lookupKey}");
 }
 ```
 
@@ -610,5 +642,137 @@ class TestStripeRenewal extends Command
 			return self::FAILURE;
 		}
 	}
+}
+```
+
+## Weryfikacja statusu 3D Secure na stronie powrotu (`sukces.php`)
+
+* **Kiedy stosować?** Jako szybkie sprawdzenie w momencie przekierowania klienta z powrotem do sklepu (np. do wyświetlenia odpowiedniego komunikatu), pamiętając, że klient może zamknąć przeglądarkę przed załadowaniem tej strony.
+* **Kluczowy parametr `expand`.** Podczas pobierania sesji Checkout należy rozwinąć obiekt `payment_intent.latest_charge`, aby w jednym zapytaniu odczytać wynik weryfikacji `three_d_secure->result`.
+
+```php
+<?php
+
+require 'vendor/autoload.php';
+
+$stripe = new \Stripe\StripeClient('sk_test_TWOJ_KLUCZ_PRYWATNY');
+
+// Pobieramy ID sesji z adresu URL (np. sukces.php?session_id=cs_test_...)
+$sessionId = $_GET['session_id'] ?? null;
+
+if (!$sessionId) {
+    die('Brak identyfikatora sesji.');
+}
+
+try {
+    // Kluczowe jest użycie 'expand', aby za jednym zapytaniem pobrać szczegóły transakcji (Charge)
+    $session = $stripe->checkout->sessions->retrieve($sessionId, [
+        'expand' => ['payment_intent.latest_charge'],
+    ]);
+
+    // Sprawdzamy, czy płatność w ogóle została opłacona
+    if ($session->payment_status !== 'paid') {
+        die('Płatność nie została jeszcze opłacona.');
+    }
+
+    $charge = $session->payment_intent->latest_charge;
+    $paymentMethodType = $charge->payment_method_details->type ?? 'unknown';
+
+    // Weryfikacja dotyczy tylko płatności kartą
+    if ($paymentMethodType === 'card') {
+        $threeDSecure = $charge->payment_method_details->card->three_d_secure ?? null;
+        $threeDSResult = $threeDSecure->result ?? 'none';
+
+        if ($threeDSResult === 'authenticated') {
+            // PEŁNA OCHRONA: Bank potwierdził tożsamość, odpowiedzialność za chargeback spada na bank
+            echo 'Płatność zweryfikowana przez 3D Secure (Pełna ochrona przed chargebackiem). Możesz bezpiecznie zrealizować zamówienie.';
+
+        } elseif ($threeDSResult === 'attempt_acknowledged') {
+            // CZĘŚCIOWA OCHRONA: Karta nie jest w pełni zapisana w 3DS, ale bank przyjął próbę weryfikacji (zwykle również daje liability shift)
+            echo 'Próba 3D Secure potwierdzona przez bank (attempt_acknowledged).';
+
+        } else {
+            // BRAK OCHRONY 3DS (np. 'not_supported', 'failed', 'none')
+            // Tutaj możesz oznaczyć zamówienie w bazie jako "DO RĘCZNEJ WERYFIKACJI" przed wysyłką!
+            echo 'UWAGA: Płatność przeszła BEZ pełnego 3D Secure (status: ' . htmlspecialchars($threeDSResult) . '). Brak przeniesienia odpowiedzialności na bank.';
+        }
+    } else {
+        // Inna metoda płatności (np. BLIK, Apple Pay, Google Pay - same w sobie posiadają silne uwierzytelnienie)
+        echo 'Opłacono inną bezpieczną metodą: ' . htmlspecialchars($paymentMethodType);
+    }
+
+} catch (\Stripe\Exception\ApiErrorException $e) {
+    http_response_code(500);
+    echo 'Błąd API Stripe: ' . htmlspecialchars($e->getMessage());
+}
+```
+
+## Weryfikacja statusu 3D Secure w webhooku (`checkout.session.completed`)
+
+* **Najbezpieczniejsze rozwiązanie produkcyjne.** Webhook działa w tle niezależnie od przeglądarki kupującego, gwarantując, że każde zamówienie zostanie sprawdzone i oznaczone w bazie danych.
+* **Oznaczanie zamówień bez 3DS.** Jeśli transakcja przeszła ze statusem innym niż `authenticated` lub `attempt_acknowledged`, warto oznaczyć ją do ręcznej weryfikacji przed wydaniem towaru lub usługi.
+
+```php
+// Obsługa zdarzenia zakończonej sesji płatności w webhook.php
+if ($event->type === 'checkout.session.completed') {
+    $sessionFromEvent = $event->data->object;
+
+    // Upewniamy się, że płatność jest faktycznie opłacona
+    if ($sessionFromEvent->payment_status === 'paid') {
+        try {
+            // Pobieramy pełne dane sesji wraz ze szczegółami transakcji (Charge), aby sprawdzić 3DS
+            $session = $stripe->checkout->sessions->retrieve($sessionFromEvent->id, [
+                'expand' => ['payment_intent.latest_charge'],
+            ]);
+
+            $charge = $session->payment_intent->latest_charge;
+            $orderId = $session->payment_intent->metadata->order_id ?? 'BRAK_ID';
+            $paymentMethodType = $charge->payment_method_details->type ?? 'unknown';
+
+            if ($paymentMethodType === 'card') {
+                $threeDSecure = $charge->payment_method_details->card->three_d_secure ?? null;
+                $threeDSResult = $threeDSecure->result ?? 'none';
+
+                if ($threeDSResult === 'authenticated' || $threeDSResult === 'attempt_acknowledged') {
+                    // SUKCES + PEŁNA OCHRONA 3DS (Liability Shift)
+                    // Tutaj zaktualizuj status zamówienia w bazie danych na "OPŁACONE - ZWERYFIKOWANE"
+                    // np. oznaczZamowienieJakoBezpieczne($orderId);
+                } else {
+                    // SUKCES, ALE BRAK OCHRONY 3DS (np. 'not_supported', 'none', 'failed')
+                    // Tutaj oznacz zamówienie jako "OPŁACONE - WYMAGA WERYFIKACJI" i wyślij sobie powiadomienie e-mail!
+                    // np. oznaczZamowienieDoSprawdzenia($orderId, $threeDSResult);
+                }
+            } else {
+                // Inna bezpieczna metoda płatności (np. BLIK, Apple Pay, Google Pay)
+                // Tutaj zaktualizuj status zamówienia w bazie danych na "OPŁACONE"
+                // np. oznaczZamowienieJakoBezpieczne($orderId);
+            }
+
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            // W razie chwilowego błędu połączenia ze Stripe zwracamy 500, aby Stripe ponowił wysyłkę webhooka później
+            http_response_code(500);
+            exit('Stripe API error');
+        }
+    }
+}
+```
+
+## Odbieranie lub anulowanie środków przy preautoryzacji (`capture_method => manual`)
+
+* **Ochrona przed utratą prowizji Stripe.** Gdy podczas tworzenia sesji ustawisz `'capture_method' => 'manual'`, środki są tylko blokowane na karcie (na maksymalnie 7 dni), a prowizja nie jest jeszcze naliczana.
+* **Automatyczna decyzja w webhooku.** Jeśli karta przeszła 3D Secure, pobierasz środki metodą `capture()`. Jeśli nie ma 3DS, zwalniasz blokadę metodą `cancel()` całkowicie za darmo, bez płacenia prowizji od zwrotu.
+
+```php
+// Po sprawdzeniu statusu $threeDSResult w webhooku (dla transakcji z capture_method => 'manual'):
+$paymentIntentId = $session->payment_intent->id;
+
+if ($threeDSResult === 'authenticated' || $threeDSResult === 'attempt_acknowledged') {
+    // JEST 3DS -> Pobieramy zamrożone pieniądze (dopiero teraz nalicza się prowizja Stripe)
+    $stripe->paymentIntents->capture($paymentIntentId);
+    // Oznacz zamówienie w bazie jako OPŁACONE
+} else {
+    // BRAK 3DS -> Anulujemy blokadę całkowicie za darmo (ZERO prowizji!)
+    $stripe->paymentIntents->cancel($paymentIntentId);
+    // Oznacz zamówienie w bazie jako ANULOWANE (brak 3DS)
 }
 ```
