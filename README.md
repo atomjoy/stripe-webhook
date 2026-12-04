@@ -7,7 +7,7 @@ Tak czy siak jesteś w dupie bo kilka zwrotów z kart może zabić zysk. Jeżeli
 nisko marżowe to Stripe też nie jest dla Ciebie, w przypadku zwrotu tracisz prowizję 
 i przy zwrotach tracisz 3-4% od kwoty transakcji nie licząc opłat za wysyłkę/kuriera w 2 strony 
 czy ewentualnych chargebacków dla płatności kartami. W niektórych branżach zwroty to 40% tego co wysłane do klienta.
-Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK cyklicznego!
+Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK cykliczny!
 
 ## Webhooks
 
