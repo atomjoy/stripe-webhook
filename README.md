@@ -29,9 +29,9 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 ## Najważniejsze
 
 W Stripe tworzysz produkty (Product) na początku w panelu lub przez Api a dopiero wtedy dodajesz do nich Cenę (Price).
-Ceny podaje się przy tworzeniu session checkout (z id produktu) dodajesz do nich lookup_key który może być sku wariantu, 
-nie tworzysz produktu dynamicznie bo będzie śmietnik w produktach w panelu Stripe. 
-Wtedy bałagan będzie tylko w środku produktu z cenami a wtedy możesz wyszukiwać ceny po lookup_key.
+Ceny podaje się przy tworzeniu session checkout (z id produktu), nie tworzysz produktu dynamicznie bo będzie śmietnik 
+w produktach w panelu Stripe. Wtedy bałagan będzie tylko w środku produktu z cenami.
+Do cen możesz dodać lookup_key który może być sku wariantu a wtedy możesz wyszukiwać ceny po lookup_key.
 
 ```php
 $session = $this->stripe->checkout->sessions->create([
@@ -76,6 +76,29 @@ $session = $this->stripe->checkout->sessions->create([
 	'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
 	'cancel_url' => route('donation.cancel'),
 ]);
+
+# Price z lookup_key
+$lookupKey = 'pro_monthly';
+
+$stripe = new StripeClient(config('services.stripe.secret'));
+
+$prices = $stripe->prices->all([
+	'lookup_keys' => [$lookupKey],
+	'active' => true,
+	'limit' => 1,
+]);
+
+if($prices->data[0]->id) {
+	$session = $stripe->checkout->sessions->create([
+	    'mode' => 'subscription',
+	    'line_items' => [[
+	        'price' => $prices->data[0]->id,
+	        'quantity' => 1,
+	    ]],
+	    'success_url' => route('checkout.success') . '?session_id={CHECKOUT_SESSION_ID}',
+	    'cancel_url' => route('checkout.cancel'),
+	]);
+}
 ```
 
 ## Webhooks
