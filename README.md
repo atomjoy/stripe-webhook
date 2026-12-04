@@ -27,8 +27,7 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 		],
 	],
 	
-	• Zmiana lookup_key w panelu. Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny
-(zaznaczając opcję przeniesienia klucza ze starej ceny), Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
+	• Zmiana lookup_key w panelu. Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny (zaznaczając opcję przeniesienia klucza ze starej ceny), Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
 
 
 ## Najważniejsze
