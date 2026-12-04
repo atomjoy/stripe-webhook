@@ -13,43 +13,48 @@ dla donate i subskrypcji na dobra wirtualne bez kosztów wytworzenia/zakupu.
 
 ## Jak zabezpieczyć się przed utratą pieniędzy na starcie
 
-	• Wymuś 3D Secure (3DS). Włącz w panelu Stripe Radar regułę wymuszającą autoryzację 3D Secure dla każdej płatności (szczególnie kartami spoza Polski lub przy pierwszym zakupie). Gdy klient potwierdzi płatność w aplikacji bankowej, odpowiedzialność za oszustwo (tzw. liability shift) przechodzi na bank, a Ty jesteś chroniony przed chargebackami typu fraudulent.
-	• Automatyczny zwrot przy EFW. Wykorzystaj webhook radar.early_fraud_warning.created, o którym mowa poniżej. Jeśli płatność opiewa na małą kwotę (np. poniżej 100–150 PLN), opłaca się zrobić automatyczny zwrot przez API w chwili otrzymania ostrzeżenia – tracisz wtedy tylko wartość zamówienia, ale unikasz kary 90 PLN za spór.
-	• Prosta polityka zwrotów i widoczny kontakt. Większość sporów nie wynika z kradzieży kart, ale z tego, że klient zapomniał o subskrypcji albo nie mógł znaleźć przycisku „Anuluj”. Umieść swój adres e-mail w opisie transakcji na wyciągu bankowym (statement_descriptor), żeby niezadowolony klient napisał do Ciebie, zamiast dzwonić do banku.
-	• Zablokuj podejrzane kraje i karty przedpłacone. Na samym początku działalności możesz w Stripe Radar ustawić darmowe reguły blokujące karty przedpłacone (prepaid) lub płatności z regionów, w których w ogóle nie sprzedajesz swoich usług.
-	• Domyślna nazwa firmy (Statement descriptor). Jest ustawiona globalnie w panelu Stripe (Ustawienia -> Szczegóły publiczne) i pojawia się przy każdej transakcji (np. MOJAFIRMA.XX).
-	• Dynamiczny dopisek (statement_descriptor_suffix). Przy płatnościach kartą pozwala połączyć skróconą nazwę firmy z nazwą planu (np. MOJAFIRMA* PLAN PRO). W Checkout Session przekazuje się go w parametrze payment_intent_data (dla płatności jednorazowych) lub konfiguruje na poziomie produktu/faktury dla subskrypcji.
-	• Opis subskrypcji (subscription_data.description). Dodatkowy tekst, który możesz przekazać w API podczas tworzenia sesji Checkout — pojawia się on jako notatka/opis na fakturze dodaj tam email lub nr telefonu.
-	
-	'subscription_data' => [
-		'description' => 'Plan Pro — Konto: ' . $user->email, // Widoczne na fakturze e-mail
-		'metadata' => [
-			'user_id' => $user->id,
-			// Potwierdzenia regulaminu, adres IP klienta itd.
-		],
-	],
-	
-	• W panelu Stripe (Radar Lite) włącz zabezpieczeniak. Wejdź w Radar -> Reguły (Rules) i przełącz Request 3D Secure if 3D Secure is supported for card na aktywne. To zadziała od razu dla wszystkich płatności.
-	• Dorzuć do swojego sessions->create() samo 'payment_method_options' => ['card' => ['request_three_d_secure' => 'any']].
+* **Wymuś 3D Secure (3DS).** Włącz w panelu Stripe Radar regułę wymuszającą autoryzację 3D Secure dla każdej płatności (szczególnie kartami spoza Polski lub przy pierwszym zakupie). Gdy klient potwierdzi płatność w aplikacji bankowej, odpowiedzialność za oszustwo (tzw. *liability shift*) przechodzi na bank, a Ty jesteś chroniony przed chargebackami typu *fraudulent*.
+* **Automatyczny zwrot przy EFW.** Wykorzystaj webhook `radar.early_fraud_warning.created`, o którym mowa poniżej. Jeśli płatność opiewa na małą kwotę (np. poniżej 100–150 PLN), opłaca się zrobić automatyczny zwrot przez API w chwili otrzymania ostrzeżenia – tracisz wtedy tylko wartość zamówienia, ale unikasz kary 90 PLN za spór.
+* **Prosta polityka zwrotów i widoczny kontakt.** Większość sporów nie wynika z kradzieży kart, ale z tego, że klient zapomniał o subskrypcji albo nie mógł znaleźć przycisku „Anuluj”. Umieść swój adres e-mail w opisie transakcji na wyciągu bankowym (`statement_descriptor`), żeby niezadowolony klient napisał do Ciebie, zamiast dzwonić do banku.
+* **Zablokuj podejrzane kraje i karty przedpłacone.** Na samym początku działalności możesz w Stripe Radar ustawić darmowe reguły blokujące karty przedpłacone (`prepaid`) lub płatności z regionów, w których w ogóle nie sprzedajesz swoich usług.
+* **Domyślna nazwa firmy (`Statement descriptor`).** Jest ustawiona globalnie w panelu Stripe (*Ustawienia -> Szczegóły publiczne*) i pojawia się przy każdej transakcji (np. `MOJAFIRMA.XX`).
+* **Dynamiczny dopisek (`statement_descriptor_suffix`).** Przy płatnościach kartą pozwala połączyć skróconą nazwę firmy z nazwą planu (np. `MOJAFIRMA* PLAN PRO`). W Checkout Session przekazuje się go w parametrze `payment_intent_data` (dla płatności jednorazowych) lub konfiguruje na poziomie produktu/faktury dla subskrypcji.
+* **Opis subskrypcji (`subscription_data.description`).** Dodatkowy tekst, który możesz przekazać w API podczas tworzenia sesji Checkout — pojawia się on jako notatka/opis na fakturze. Dodaj tam e-mail lub numer telefonu klienta:
 
-	// Wynagaj: wymuszenie 3D Secure dla każdej karty wspierającej ten protokół (przeniesienie odpowiedzialności na bank)
-	'payment_method_options' => [
-		'card' => [
-			'request_three_d_secure' => 'any',
-		],
-	],	
-	// Opcjonalnie: wymuszenie podania pełnego adresu i kodu pocztowego (zasila regułę AVS w Radar Lite)
-	'billing_address_collection' => 'required',
-	// Opcjonalnie: zbieranie numeru telefonu (dodatkowy punkt dla analizy ryzyka AI i dowód w razie sporu)
-	'phone_number_collection' => [
-		'enabled' => true,
+```php
+'subscription_data' => [
+	'description' => 'Plan Pro — Konto: ' . \$user->email, // Widoczne na fakturze e-mail
+	'metadata' => [
+		'user_id' => \$user->id,
+		// Potwierdzenia regulaminu, adres IP klienta itd.
 	],
-	// Opcjonalnie: jeśli chcesz zezwolić tylko na płatności kartą
-	'allowed_payment_method_types' => ['card'],
-	// Opcjonalnie: tak zwane manual capture środków na karcie
-	'payment_intent_data' => [
-		'capture_method' => 'manual', // Tylko dla kart. Blokuje środki na karcie i wymaga potwierdzenia z panelu lub Api
+],
+```
+
+* **W panelu Stripe (Radar Lite) włącz zabezpieczenia.** Wejdź w *Radar -> Reguły (Rules)* i przełącz `Request 3D Secure if 3D Secure is supported for card` na aktywne. To zadziała od razu dla wszystkich płatności.
+* **Dorzuć do swojego `sessions->create()` wymuszenie 3DS oraz opcjonalne filtry:**
+
+```php
+// Wymagaj: wymuszenie 3D Secure dla każdej karty wspierającej ten protokół (przeniesienie odpowiedzialności na bank)
+'payment_method_options' => [
+	'card' => [
+		'request_three_d_secure' => 'any',
 	],
+],	
+// Opcjonalnie: wymuszenie podania pełnego adresu i kodu pocztowego (zasila regułę AVS w Radar Lite)
+'billing_address_collection' => 'required',
+// Opcjonalnie: zbieranie numeru telefonu (dodatkowy punkt dla analizy ryzyka AI i dowód w razie sporu)
+'phone_number_collection' => [
+	'enabled' => true,
+],
+// Opcjonalnie: jeśli chcesz zezwolić tylko na płatności kartą
+'allowed_payment_method_types' => ['card'],
+// Opcjonalnie: tak zwane manual capture środków na karcie
+'payment_intent_data' => [
+	'capture_method' => 'manual', // Tylko dla kart. Blokuje środki na karcie i wymaga potwierdzenia z panelu lub API
+],
+```
+
 
 ## Najważniejsze dev
 
