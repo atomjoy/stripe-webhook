@@ -27,7 +27,7 @@ Można **zablokować płatności kartą** i zostawić tylko **BLIK, PRZELEWY24 i
 		],
 	],
 
-## Najważniejsze
+## Najważniejsze dev
 
 W Stripe tworzysz produkty (Product) na początku w panelu lub przez Api a dopiero wtedy dodajesz do nich Cenę (Price).
 Ceny podaje się przy tworzeniu session checkout (z id produktu), nie tworzysz produktu dynamicznie bo będzie śmietnik 
