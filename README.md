@@ -28,6 +28,28 @@ dla donate i subskrypcji na dobra wirtualne bez kosztów wytworzenia/zakupu.
 			// Potwierdzenia regulaminu, adres IP klienta itd.
 		],
 	],
+	
+	• W panelu Stripe (Radar Lite) włącz zabezpieczeniak. Wejdź w Radar -> Reguły (Rules) i przełącz Request 3D Secure if 3D Secure is supported for card na aktywne. To zadziała od razu dla wszystkich płatności.
+	• Dorzuć do swojego sessions->create() samo 'payment_method_options' => ['card' => ['request_three_d_secure' => 'any']].
+
+	// Wynagaj: wymuszenie 3D Secure dla każdej karty wspierającej ten protokół (przeniesienie odpowiedzialności na bank)
+	'payment_method_options' => [
+		'card' => [
+			'request_three_d_secure' => 'any',
+		],
+	],	
+	// Opcjonalnie: wymuszenie podania pełnego adresu i kodu pocztowego (zasila regułę AVS w Radar Lite)
+	'billing_address_collection' => 'required',
+	// Opcjonalnie: zbieranie numeru telefonu (dodatkowy punkt dla analizy ryzyka AI i dowód w razie sporu)
+	'phone_number_collection' => [
+		'enabled' => true,
+	],
+	// Opcjonalnie: jeśli chcesz zezwolić tylko na płatności kartą
+	'allowed_payment_method_types' => ['card'],
+	// Opcjonalnie: tak zwane manual capture środków na karcie
+	'payment_intent_data' => [
+		'capture_method' => 'manual', // Tylko dla kart. Blokuje środki na karcie i wymaga potwierdzenia z panelu lub Api
+	],
 
 ## Najważniejsze dev
 
