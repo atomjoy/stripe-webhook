@@ -68,7 +68,7 @@ dla donate i subskrypcji na dobra wirtualne bez kosztów wytworzenia/zakupu.
 
 ### 3. Bezpieczeństwo klientów (`Customer`) i anulowanie subskrypcji
 * **Nigdy nie wyszukuj `Customer` po niepotwierdzonym adresie e-mail.** Jeśli użytkownik wpisuje e-mail w otwartym formularzu przed płatnością (bez potwierdzenia własności skrzynki), nie szukaj po nim istniejącego obiektu `Customer` w Stripe w celu podpięcia go do `Checkout Session`. Ktoś mógłby wpisać cudzy adres e-mail i uzyskać dostęp do jego zapisanych kart lub historii subskrypcji.
-* **Własna strona do anulowania subskrypcji.** Przy procesie rezygnacji nie wysyłaj klientowi bezpośrednich linków wykonujących akcję w API — kieruj go wyłącznie na dedykowaną, bezpieczną stronę w Twoim serwisie (np. po zalogowaniu lub autoryzacji), gdzie może świadomie zatwierdzić anulowanie subskrypcji.
+* **Formularz do anulowania subskrypcji.** Przy procesie rezygnacji z formularza wyszukaj wszystkie subskrypcje powiązane z email przez API i utwórz do nich linki do anulowania przekierowujące na Twoją stronę (nie przekierowuj na portale) i obsługuj rezygnację z Strip API. Wyślij klientowi tylko linki do anulowania subskrypcji na wskazany adres email.
 
 ### Przykłady kodu PHP dla `lookup_key` i checkout session
 
