@@ -12,7 +12,7 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 ## Jak zabezpieczyć się przed utratą pieniędzy na starcie
 
 	• Wymuś 3D Secure (3DS). Włącz w panelu Stripe Radar regułę wymuszającą autoryzację 3D Secure dla każdej płatności (szczególnie kartami spoza Polski lub przy pierwszym zakupie). Gdy klient potwierdzi płatność w aplikacji bankowej, odpowiedzialność za oszustwo (tzw. liability shift) przechodzi na bank, a Ty jesteś chroniony przed chargebackami typu fraudulent.
-	• Automatyczny zwrot przy EFW. Wykorzystaj webhook radar.early_fraud_warning.created, o którym rozmawialiśmy. Jeśli płatność opiewa na małą kwotę (np. poniżej 100–150 PLN), opłaca się zrobić automatyczny zwrot przez API w chwili otrzymania ostrzeżenia – tracisz wtedy tylko wartość zamówienia, ale unikasz kary 90 PLN za spór.
+	• Automatyczny zwrot przy EFW. Wykorzystaj webhook radar.early_fraud_warning.created, o którym mowa poniżej. Jeśli płatność opiewa na małą kwotę (np. poniżej 100–150 PLN), opłaca się zrobić automatyczny zwrot przez API w chwili otrzymania ostrzeżenia – tracisz wtedy tylko wartość zamówienia, ale unikasz kary 90 PLN za spór.
 	• Prosta polityka zwrotów i widoczny kontakt. Większość sporów nie wynika z kradzieży kart, ale z tego, że klient zapomniał o subskrypcji albo nie mógł znaleźć przycisku „Anuluj”. Umieść swój adres e-mail w opisie transakcji na wyciągu bankowym (statement_descriptor), żeby niezadowolony klient napisał do Ciebie, zamiast dzwonić do banku.
 	• Zablokuj podejrzane kraje i karty przedpłacone. Na samym początku działalności możesz w Stripe Radar ustawić darmowe reguły blokujące karty przedpłacone (prepaid) lub płatności z regionów, w których w ogóle nie sprzedajesz swoich usług.
 
