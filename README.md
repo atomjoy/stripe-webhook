@@ -141,11 +141,11 @@ charge.dispute.created
 // Refunds
 charge.refunded
 
-// Donations
+// Donations with Subscriptions
 'invoice.paid',
 'payment_intent.succeeded',
 'payment_intent.payment_failed',
-'payment_intent.amount_capturable_updated',
+'payment_intent.amount_capturable_updated', // Opcja potrzebna tylko przy włączonym manual_capture dla kart
 
 // Checkout
 checkout.session.async_payment_failed
