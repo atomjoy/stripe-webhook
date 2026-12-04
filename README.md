@@ -1,13 +1,13 @@
 # Płatności Stripe - Webhook
 
 Przy zwrocie środków Stripe zostawia sobie prowizję od płatności. Jeżeli płatność wykonana była kartą
-klient może wystąpić o zwrot środków w banku (chargeback) i wtedy Stripe nalicza 90PLN bezzwrotnej opłaty za spór.
-Jak chcesz walczyć dopłacasz następne 90PLN. Jak przegrasz tracisz 180PLN jak wygrasz tylko 90PLN.
+klient może wystąpić o zwrot środków w banku (chargeback) i wtedy Stripe nalicza **90PLN** bezzwrotnej opłaty za spór.
+Jak chcesz walczyć dopłacasz następne **90PLN**. Jak przegrasz tracisz **180PLN** jak wygrasz tylko **90PLN**.
 Tak czy siak jesteś w dupie bo kilka zwrotów z kart może zabić zysk. Jeżeli świadczysz usługi 
 nisko marżowe to Stripe też nie jest dla Ciebie, w przypadku zwrotu tracisz prowizję 
-i przy zwrotach tracisz 3-4% od kwoty transakcji nie licząc opłat za wysyłkę/kuriera w 2 strony 
-czy ewentualnych chargebacków dla płatności kartami. W niektórych branżach zwroty to 40% tego co wysłane do klienta.
-Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK cykliczny!
+i przy zwrotach tracisz **3-4%** od kwoty transakcji nie licząc opłat za wysyłkę/kuriera w 2 strony 
+czy ewentualnych chargebacków dla płatności kartami. W niektórych branżach **zwroty to 40%** tego co wysłane do klienta.
+Można **zablokować płatności kartą** i zostawić tylko **BLIK, PRZELEWY24 i BLIK cykliczny**!
 
 ## Jak zabezpieczyć się przed utratą pieniędzy na starcie
 
