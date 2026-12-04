@@ -34,7 +34,8 @@ Ceny podaje się przy tworzeniu session checkout (z id produktu), nie tworzysz p
 w produktach w panelu Stripe. Wtedy bałagan będzie tylko w środku produktu z cenami.
 Do cen możesz dodać lookup_key który może być sku wariantu a wtedy możesz wyszukiwać ceny po lookup_key. Zmiana lookup_key w panelu. 
 Gdy w panelu Stripe przypiszesz istniejący lookup_key do nowej ceny (zaznaczając opcję przeniesienia klucza ze starej ceny), 
-Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook.
+Stripe wyśle price.updated dla nowej ceny z ustawionym lookup_key na webhook. Przy anulowaniu subskrypcji wysyłasz do klienta tylko utworzony link
+do swojej strony do anulowania subskrypcji. Nie wyszukuj nigdy Customer w Stripe po email dla nie potwierdzonych adresów email z formularza do session chcekout.
 
 ```php
 $session = $this->stripe->checkout->sessions->create([
