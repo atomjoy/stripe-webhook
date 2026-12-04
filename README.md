@@ -1,6 +1,13 @@
-# Stripe Webhook
+# Płatności Stripe - Webhook
 
-Jak dodać webhook do Stripe i testować lokalnie.
+Przy zwrocie środków Stripe zostawia sobie prowizję od płatności. Jeżeli płatność wykonana była kartą
+klient może wystąpić o zwrot środków w banku (chargeback) i wtedy Stripe nalicza 90PLN bezzwrotnej opłaty za spór.
+Jak chcesz walczyć dopłacasz następne 90PLN. Jak przegrasz tracisz 180PLN jak wygrasz tylko 90PLN.
+Tak czy siak jesteś w dupie bo kilka zwrotów z kart może zabić zysk. Jeżeli świadczysz usługi 
+nisko marżowe to Stripe też nie jest dla Ciebie, w przypadku zwrotu tracisz prowizję 
+i przy zwrotach tracisz 3-4% od kwoty transakcji nie licząc opłat za wysyłkę/kuriera w 2 strony 
+czy ewentualnych chargebacków dla płatności kartami. W niektórych branżach zwroty to 40% tego co wysłane do klienta.
+Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK cyklicznego!
 
 ## Webhooks
 
@@ -26,12 +33,13 @@ $events = [
   'customer.subscription.updated',
 ];
 
-/*
-// Carts EFW early fraud warning dodaj koniecznie jak masz obsługę cart płatniczych (opłata za chargeback z banku na kartę 90PLN bezzwrotna)
-// Lepiej dokonać zwrotu jak nic nie sprzedajesz materialnego!!!
+// !!! EFW (early fraud warning) dodaj koniecznie jak masz obsługę kart płatniczych (opłata za chargeback z banku na kartę 90PLN bezzwrotna) !!!
+// !!! Lepiej dokonać zwrotu jak nic nie sprzedajesz materialnego (trzeba sprawdzić czy nie ma już cheargback) !!!
+// !! Rozwiązanie blokada płatności kartami, zostawiasz tylko BLIK, PRZELEWY24 i BLIK cykliczny jak posiadasz !!!
 radar.early_fraud_warning.created
 
-// Charge dispute 90PLN w minus i blokada spornej kwoty tylko dla kart płatniczych !!!
+// Charge dispute 90PLN w minus i blokada spornej kwoty tylko dla kart płatniczych (oplata bezzwrotna) !!!
+// Stado baranów może wywołać lawinę strat na opłatach !!!
 charge.dispute.created
 
 // Refunds
@@ -57,7 +65,6 @@ payment_intent.created
 payment_intent.succeeded
 customer.subscription.created
 customer.subscription.deleted
-*/
 ```
 
 ## Pobierz klucz i secrety
