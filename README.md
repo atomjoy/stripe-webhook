@@ -26,6 +26,57 @@ Można zablokować płatności kartą i zostawić tylko BLIK, PRZELEWY24 i BLIK 
 		],
 	],
 
+## Najważniejsze
+
+W Stripe tworzysz produkty (Product) na początku w panelu lub przez Api a dopiero wtedy dodajesz do nich Cenę (Price).
+Ceny podaje się przy tworzeniu session checkout (z id produktu) dodajesz do nich lookup_key który może być sku wariantu, 
+nie tworzysz produktu dynamicznie bo będzie śmietnik w produktach w panelu Stripe. 
+Wtedy bałagan będzie tylko w środku produktu z cenami a wtedy możesz wyszukiwać ceny po lookup_key.
+
+```php
+$session = $this->stripe->checkout->sessions->create([
+	'mode' => 'payment',
+	'customer_email' => strtolower($customerEmail),
+	'line_items' => [[
+		'price_data' => [
+			'product' => $productId, // Tu id produktu ze Stripe
+			'unit_amount' => $amountInCents,
+			'currency' => strtolower($currency),
+		],
+		'quantity' => 1,
+	]],
+	'metadata' => $metadata,
+	'payment_intent_data' => [
+		// 'statement_descriptor_suffix' => 'ZAM 123', // Id zamówienia po danych z statement_descriptor z panelu Stripe
+		'metadata' => $metadata,
+	],
+	'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
+	'cancel_url' => route('donation.cancel'),
+]);
+
+$session = $this->stripe->checkout->sessions->create([
+	'mode' => 'subscription',
+	'customer_email' => $this->normalizeEmail($customerEmail),
+	'line_items' => [[
+		'price_data' => [
+			'product' => $productId,
+			'unit_amount' => $amountInCents,
+			'currency' => $this->normalizeCurrency($currency),
+			'recurring' => [
+				'interval' => $interval,
+			],
+		],
+		'quantity' => 1,
+	]],
+	'metadata' => $metadata,
+	'subscription_data' => [
+		// 'description' => 'Plan Pro — Konto: ' . $user->email, // Widoczne na fakturze e-mail
+		'metadata' => $metadata,
+	],
+	'success_url' => route('donation.success') . '?session_id={CHECKOUT_SESSION_ID}',
+	'cancel_url' => route('donation.cancel'),
+]);
+```
 
 ## Webhooks
 
