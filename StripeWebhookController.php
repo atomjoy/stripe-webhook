@@ -114,6 +114,7 @@ class StripeWebhookController extends Controller
 				Log::info("[StripeWebhook] Subscription deleted: {$subscription->id} (Customer: {$subscription->customer})");
 				break;
 
+			// Tu jeszcze możesz zwrócić sporną kwotę z transakcji kartą (tylko karty)
 			case 'radar.early_fraud_warning.created':
 				$warning = $event->data->object;
 				if ($warning->actionable) {
@@ -121,6 +122,7 @@ class StripeWebhookController extends Controller
 				}
 				break;
 
+			// Tu już jest za poóźno i 90PLN bezzwrotnie zostało zabrane z konta a kwota sporna zablokowana w Stripe (tylko karty)
 			case 'charge.dispute.created':
 				$dispute = $event->data->object;
 				$this->handleDisputeCreated($dispute);
